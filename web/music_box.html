@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能音乐盒 · 乐曲选择与打击板</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+  :root{
+    --bg:#070b14; --panel:#0e1624; --line:#1e2c42;
+    --cyan:#22d3ee; --magenta:#e879f9; --amber:#fbbf24; --red:#ef4444; --green:#34d399; --purple:#a78bfa;
+    --txt:#e6f1ff; --sub:#8fa8c8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 800px at 50% -10%, #132238 0%, var(--bg) 60%);
+    color:var(--txt); font-family:'Noto Sans SC',system-ui,-apple-system,"Segoe UI",sans-serif;
+    min-height:100vh; padding:18px;
+  }
+  nav{
+    position:sticky; top:0; z-index:30;
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:12px 18px; border:1px solid var(--line); border-radius:16px;
+    background:rgba(14,22,36,.82); backdrop-filter:blur(10px);
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--cyan),var(--purple));display:grid;place-items:center;font-weight:900;color:#04121a;font-family:'Orbitron',sans-serif}
+  .brand h1{font-family:'Orbitron',sans-serif;font-size:18px;letter-spacing:2px}
+  .brand small{display:block;color:var(--sub);font-size:11px;letter-spacing:1px}
+  .nav-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .badge{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--sub)}
+  .badge .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
+  .badge.on{color:var(--green);border-color:rgba(52,211,153,.4)}
+  .badge.on .dot{background:var(--green);box-shadow:0 0 8px var(--green)}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:9px 16px;color:var(--txt);background:var(--panel);transition:.15s}
+  button:hover{border-color:var(--cyan);color:var(--cyan)}
+  button.primary{background:linear-gradient(135deg,var(--cyan),#0ea5b7);color:#04121a;font-weight:700;border:none}
+  button.primary:hover{filter:brightness(1.1)}
+  button.danger{color:var(--red);border-color:rgba(239,68,68,.4)}
+
+  main{display:grid;grid-template-columns:1fr 320px;gap:18px;margin-top:18px;max-width:1280px;margin-inline:auto}
+  @media(max-width:920px){main{grid-template-columns:1fr}}
+  .card{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:18px}
+  .card h2{font-size:13px;letter-spacing:2px;color:var(--sub);margin-bottom:14px;text-transform:uppercase}
+
+  .row-line{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  select{font:inherit;background:#0b1320;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+  select{min-width:180px}
+  optgroup{color:var(--cyan)}
+
+  /* 16 键打击板 */
+  .keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .kbtn{height:60px;border-radius:12px;font-family:'Orbitron',sans-serif;font-weight:700;letter-spacing:1px;
+    background:linear-gradient(135deg,#16233a,#0e1624);border:1px solid var(--line);color:var(--cyan)}
+  .kbtn small{display:block;font-family:'Noto Sans SC',sans-serif;font-weight:400;font-size:10px;color:var(--sub);margin-top:2px}
+  .kbtn:hover{border-color:var(--cyan)}
+  .kbtn:active{transform:scale(.95);background:linear-gradient(135deg,var(--cyan),#0ea5b7);color:#04121a}
+
+  .side{display:flex;flex-direction:column;gap:16px}
+  .transport{display:flex;flex-direction:column;gap:10px}
+  .transport .row-btn{display:flex;gap:10px}
+  .transport .row-btn button{flex:1}
+  .summary{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .summary .box{border:1px solid var(--line);border-radius:12px;padding:12px}
+  .summary .k{font-size:12px;color:var(--sub);margin-bottom:4px}
+  .summary .v{font-family:'Orbitron',sans-serif;font-size:17px;color:var(--cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #log{font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.7;color:var(--sub);max-height:240px;overflow:auto}
+  #log .ok{color:var(--green)} #log .err{color:var(--red)} #log .tx{color:var(--cyan)} #log .rx{color:var(--magenta)}
+  .protocol{font-size:12px;color:var(--sub);line-height:1.8}
+  .protocol code{color:var(--cyan);font-family:ui-monospace,Consolas,monospace}
+  .rec-info{margin-top:12px;font-size:13px;color:var(--sub)}
+  .rec-info.rec-on{color:var(--red);font-weight:700}
+  .rec-list{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;font-family:'Orbitron',sans-serif;font-size:12px;min-height:8px}
+  .rec-list .chip{border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--cyan);display:inline-flex;align-items:center;gap:6px}
+  .rec-list .chip small{font-family:'Noto Sans SC',sans-serif;color:var(--sub);margin-left:2px}
+  .chip-del{margin-left:2px;color:var(--red);border:none;background:transparent;padding:0 2px;font-size:13px;line-height:1}
+  .chip-del:hover{color:#fff}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button:disabled:hover{border-color:var(--line);color:var(--txt)}
+
+  /* 音量控件 */
+  .vol-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .vol-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+  .vol-row input[type=range]{
+    -webkit-appearance:none;appearance:none;flex:1 1 auto;min-width:0;height:6px;border-radius:999px;
+    background:linear-gradient(90deg,var(--cyan),var(--purple));outline:none;cursor:pointer;
+  }
+  .vol-row input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:#04121a;border:2px solid var(--cyan);box-shadow:0 0 10px rgba(34,211,238,.7);
+  }
+  .vol-row input[type=range]::-moz-range-thumb{
+    width:16px;height:16px;border-radius:50%;background:#04121a;
+    border:2px solid var(--cyan);box-shadow:0 0 10px rgba(34,211,238,.7);
+  }
+  .vol-num{font-family:'Orbitron',sans-serif;font-size:16px;color:var(--cyan);line-height:1;letter-spacing:1.5px}
+  .vol-mute{flex:0 0 auto;color:var(--red);border-color:rgba(239,68,68,.4);padding:6px 10px;font-size:12px;white-space:nowrap}
+  .vol-try{flex:0 0 auto;color:var(--cyan);border-color:rgba(34,211,238,.4);padding:6px 10px;font-size:12px;white-space:nowrap}
+  .vol-state{margin-top:8px;font-size:11px;color:var(--sub);line-height:1.5;display:flex;align-items:center;gap:6px}
+  .vol-state.ok{color:#34d399}
+  .vol-state.bad{color:#f87171}
+  .vol-state::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto;opacity:.85}
+  .vol-hint{margin-top:10px;font-size:11px;color:var(--sub);line-height:1.6}
+  .vol-hint code{color:var(--cyan);font-family:ui-monospace,Consolas,monospace}
+
+  /* 曲谱（简谱） */
+  .score{display:flex;flex-wrap:wrap;align-content:center;align-items:flex-end;gap:18px 2px;min-height:120px;
+    padding:20px 14px 16px;border:1px solid var(--line);border-radius:12px;background:#0b1320;
+    background-image:repeating-linear-gradient(to bottom,rgba(30,44,66,.45) 0 1px,transparent 1px 56px);
+    background-position:0 28px}
+  .score-empty{color:var(--sub);font-size:13px}
+  .sn{display:inline-flex;flex-direction:column;align-items:center;min-width:24px;padding:0 3px;line-height:1}
+  .sn .dot{height:11px;font-size:9px;line-height:11px;letter-spacing:1px;color:var(--cyan);font-style:normal;opacity:0}
+  .sn.hi .dot,.sn.hi2 .dot{opacity:1}
+  .sn b{font-family:'Orbitron',sans-serif;font-size:22px;font-weight:700;color:var(--txt);padding:0 5px 3px}
+  .sn.u1 b{border-bottom:2px solid var(--sub);padding-bottom:1px}
+  .sn .dash{font-style:normal;font-size:15px;color:var(--cyan);opacity:.55;height:12px;line-height:10px}
+  .score-legend{margin-top:10px;font-size:11px;color:var(--sub);line-height:1.8}
+  .score-legend b{color:var(--cyan);font-weight:400}
+  #scoreTitle,#recScore{text-transform:none}
+
+  /* 添加歌曲弹窗 */
+  .modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(4,8,16,.78);backdrop-filter:blur(6px)}
+  .modal-box{width:min(520px,100%);border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:20px}
+  .modal-box h3{font-family:'Orbitron',sans-serif;font-size:15px;letter-spacing:1px;color:var(--cyan);margin-bottom:16px}
+  .modal-box label{display:block;font-size:12px;color:var(--sub);margin-bottom:6px}
+  .modal-box input[type=text]{width:100%;font:inherit;background:#0b1320;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:14px}
+  .seg{display:flex;gap:8px;margin-bottom:12px}
+  .seg-btn{flex:1;font-size:12px;padding:8px 10px}
+  .seg-btn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(34,211,238,.08)}
+  .src-box{border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:12px;color:var(--sub);line-height:1.7;margin-bottom:14px}
+  .src-box textarea{width:100%;font:inherit;font-size:12px;background:#0b1320;color:var(--txt);
+    border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical;line-height:1.6}
+  .src-box .cnt{color:var(--cyan);font-family:'Orbitron',sans-serif}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end}
+  footer{max-width:1280px;margin:18px auto 0;color:var(--sub);font-size:12px;text-align:center}
+
+  /* 入口首页 */
+  .landing{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;
+    background:radial-gradient(1200px 800px at 50% -10%, #132238 0%, var(--bg) 60%)}
+  .landing-inner{max-width:760px;width:100%;text-align:center}
+  .landing .logo-big{width:64px;height:64px;margin:0 auto 18px;border-radius:18px;background:linear-gradient(135deg,var(--cyan),var(--purple));display:grid;place-items:center;font-size:32px;font-weight:900;color:#04121a;font-family:'Orbitron',sans-serif}
+  .landing h1{font-family:'Orbitron',sans-serif;font-size:30px;letter-spacing:4px}
+  .landing p{color:var(--sub);margin:12px 0 28px}
+  .landing-cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:640px){.landing-cards{grid-template-columns:1fr}}
+  .lc{text-align:left;padding:24px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
+  .lc:hover{border-color:var(--cyan)}
+  .lc .ic{font-size:28px}
+  .lc .t{font-family:'Orbitron',sans-serif;font-weight:700;margin:10px 0 6px;font-size:16px;color:var(--cyan);letter-spacing:1px}
+  .lc .d{font-size:12px;color:var(--sub);line-height:1.7}
+  .fig-card{grid-column:1 / -1;cursor:default;display:grid;grid-template-columns:auto 1fr;gap:2px 18px;
+    align-items:center;padding:18px 24px}
+  .fig-card .ic{grid-row:1 / span 2;font-size:26px;align-self:center}
+  .fig-card .t{margin:0 0 2px}
+  .fig-card .d{margin:0}
+  .fig-row{grid-column:1 / -1;display:flex;gap:10px;margin-top:12px}
+  .fig-chip{flex:1;text-align:left;padding:9px 10px;border-radius:12px;border:1px solid var(--line);
+    background:#0b1320;color:var(--sub);font-size:12px;line-height:1.45;cursor:pointer;transition:.15s}
+  .fig-chip span{display:block;font-size:10.5px;opacity:.7;margin-top:3px}
+  .fig-chip:hover{border-color:rgba(34,211,238,.5)}
+  .fig-chip.on{border-color:var(--cyan);color:var(--cyan);background:rgba(34,211,238,.08);
+    box-shadow:0 0 0 1px rgba(34,211,238,.3) inset}
+
+  /* 视图切换 */
+  .view{display:none}
+  .view.active{display:block}
+  /* 播放 / 打击两页左侧用纵向 flex 撑满，曲谱卡片吃掉下方空白 */
+  #view-song.active,#view-pad.active{display:flex;flex-direction:column;gap:18px}
+  #view-song .card:last-child,#view-pad .card{display:flex;flex-direction:column;flex:1 1 auto}
+  #view-song .card:last-child .score,#view-pad .score{flex:1 1 auto}
+  #view-settings.active{display:flex;flex-direction:column;gap:18px}
+  .lc.wide{grid-column:1 / -1;display:flex;align-items:center;gap:16px;text-align:left}
+  .lc.wide .t{margin:0 0 4px}
+  .cfg-state{margin-top:12px;font-size:11.5px;line-height:1.6;color:var(--sub)}
+  .test-btn{margin-top:12px;padding:8px 12px;font-size:11.5px;border-radius:10px;border:1px solid var(--line);
+    background:#0b1320;color:var(--sub);cursor:pointer}
+  .test-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+  .cfg-state.warn{color:#fbbf24}
+  .cfg-state.ok{color:#34d399}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">
+    <div class="logo">♪</div>
+    <div>
+      <h1>SMART MUSIC BOX</h1>
+      <small>乐曲选择 · 16 键打击板 · Web Serial 下发 Arduino</small>
+    </div>
+  </div>
+  <div class="nav-actions">
+    <button id="btnHome" class="hidden">← 返回首页</button>
+    <span class="badge" id="connBadge"><span class="dot"></span><span id="connText">未连接</span></span>
+    <button id="btnConnect">连接串口</button>
+  </div>
+</nav>
+
+<!-- 入口首页 -->
+<div class="landing" id="landing">
+  <div class="landing-inner">
+    <div class="logo-big">♪</div>
+    <h1>SMART MUSIC BOX</h1>
+    <p>请选择进入模式</p>
+    <div class="landing-cards">
+      <button class="lc" data-view="song">
+        <div class="ic">♫</div>
+        <div class="t">播放乐曲</div>
+        <div class="d">载入预设乐曲（儿童歌曲 / 流行音乐），可本地预览，或经串口下发开发板播放。</div>
+      </button>
+      <button class="lc" data-view="pad">
+        <div class="ic">🎹</div>
+        <div class="t">开发板打击</div>
+        <div class="d">16 键打击板自由敲击，网页按键或开发板物理按键均可录入，保存后一键下发演奏。</div>
+      </button>
+      <button class="lc wide" data-view="settings">
+        <div class="ic">🖥️</div>
+        <div>
+          <div class="t">设备设置</div>
+          <div class="d">OLED 右半屏画什么、氛围灯开不开，都在这一页调，点一下即下发开发板。</div>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <main>
+    <!-- 视图一：播放乐曲 -->
+    <section class="view active" id="view-song">
+      <div class="card">
+        <h2>乐曲选择</h2>
+        <div class="row-line">
+          <select id="presetSel"></select>
+          <button id="btnReload">载入所选乐曲</button>
+        </div>
+        <div class="row-line" style="margin-top:10px">
+          <button id="btnAddSong">＋ 添加歌曲</button>
+          <button id="btnDelSong" class="danger hidden">删除该曲</button>
+          <span class="vol-hint" style="margin:0">「我的歌曲」保存在本机浏览器，可来自打击板录音或手输音名</span>
+        </div>
+        <div class="row-line" id="songKey" style="margin-top:12px;color:var(--sub);font-size:13px">当前曲调：—</div>
+        <div class="transport" style="margin-top:16px">
+          <div class="row-btn">
+            <button id="btnPreview">▶ 本地预览</button>
+            <button id="btnStopPreview" class="danger">■ 停止</button>
+          </div>
+          <button class="primary" id="btnSend">下发到开发板并播放</button>
+          <button id="btnStopBoard">停止开发板播放</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>曲谱 · <span id="scoreTitle">未载入</span></h2>
+        <div class="score" id="scoreBox"><span class="score-empty">还没有载入乐曲</span></div>
+        <div class="score-legend">
+          简谱标注：<b>1 2 3 4 5 6 7</b> = C D E F G A B；数字上方加点为高八度，两个点为高两个八度；<br>
+          数字下加横线为半拍（短音），数字后接 <b>—</b> 为长音。鼠标悬停可看音名、频率与时值。
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图二：开发板打击 -->
+    <section class="view" id="view-pad">
+      <div class="card">
+        <h2>16 键打击板</h2>
+        <div class="keypad" id="keypad"></div>
+
+        <h2 style="margin-top:22px">打击板录音</h2>
+        <div class="row-line">
+          <button id="btnRecStart" class="danger">● 开始记录</button>
+          <button id="btnRecStop" disabled>■ 停止记录</button>
+          <button id="btnRecSave">保存录音</button>
+          <button id="btnRecLib">存入歌曲库</button>
+          <button class="primary" id="btnRecPlay">播放录音到开发板</button>
+          <button id="btnRecClear" class="danger">清空录音</button>
+          <button id="btnRecPause" disabled>⏸ 暂停播放</button>
+        </div>
+        <div class="rec-info" id="recInfo">未开始记录</div>
+        <div class="rec-list" id="recList"></div>
+
+        <h2 style="margin-top:22px">录音曲谱</h2>
+        <div class="score" id="recScore"><span class="score-empty">还没有录音</span></div>
+      </div>
+    </section>
+
+    <!-- 视图三：设备设置 -->
+    <section class="view" id="view-settings">
+      <div class="card">
+        <h2>OLED 右半屏显示</h2>
+        <div class="fig-row">
+          <button class="fig-chip on" data-fig="0">🕺 跳舞小人<span>静音时待机轻晃，发声跳街舞</span></button>
+          <button class="fig-chip" data-fig="1">🎵 音符跳动<span>两枚音符交替上下跳</span></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>氛围灯 · RGB（A0 / A1 / A2）</h2>
+        <div class="fig-row">
+          <button class="fig-chip on" data-lamp="1">💡 亮<span>每个音换一种颜色，静音时微微呼吸</span></button>
+          <button class="fig-chip" data-lamp="0">🌙 灭<span>灯珠熄灭，省电</span></button>
+        </div>
+        <button class="test-btn" id="btnLampTest">灯珠自检（红→绿→蓝→白→灭）</button>
+      </div>
+
+      <div class="card">
+        <h2>固件信息</h2>
+        <div class="cfg-state" id="verState">尚未握手，连上串口后自动读取</div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h2>当前状态</h2>
+        <div class="summary">
+          <div class="box"><div class="k">乐曲</div><div class="v" id="sumName">小星星</div></div>
+          <div class="box"><div class="k">音符数</div><div class="v" id="sumNotes">0</div></div>
+          <div class="box"><div class="k">总时长</div><div class="v" id="sumTime">0s</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>串口日志</h2>
+        <div id="log">等待连接…</div>
+      </div>
+
+      <div class="card">
+        <h2>串口协议 · 115200 8N1</h2>
+        <div class="protocol">
+          网页 → 开发板：<br>
+          <code>CLEAR</code> 清空缓冲区<br>
+          <code>NOTE,频率,时长ms</code> 写入音符<br>
+          <code>END</code> 乐谱结束 · <code>PLAY</code>/<code>STOP</code><br>
+          <code>BEEP,频率,时长ms</code> 打击板单音<br>
+          开发板 → 网页：<code>STATE,PLAY/STOP</code>、<code>NOTE,序号</code>、<code>KEY,频率</code><br>
+          <span style="color:var(--sub)">注：开发板蜂鸣器为方波，本地试听音色与之一致。</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<footer>Arduino Uno · 无源蜂鸣器 · SSD1306 OLED · Web Serial 仅支持 Chrome / Edge 浏览器</footer>
+
+<!-- 添加歌曲弹窗 -->
+<div class="modal hidden" id="songModal">
+  <div class="modal-box">
+    <h3>添加到「我的歌曲」</h3>
+    <label for="songName">歌曲名</label>
+    <input type="text" id="songName" maxlength="16" placeholder="例如：我的节奏">
+    <label>音符来源</label>
+    <div class="seg">
+      <button class="seg-btn active" data-src="rec">用打击板录音</button>
+      <button class="seg-btn" data-src="text">手动输入音名</button>
+    </div>
+    <div class="src-box" id="srcRec">
+      <span id="recHint">当前没有录音，请先到「开发板打击」页录一段。</span>
+    </div>
+    <div class="src-box hidden" id="srcText">
+      <textarea id="songText" rows="4" placeholder="C4 400, D4 400, G4 800"></textarea>
+      <div class="vol-hint" style="margin-top:8px">写法：<code>C4 400</code> 或 <code>C4:400</code>，逗号 / 空格 / 换行分隔；音名范围 C4~D6，最多 34 个音。已识别 <span class="cnt" id="textCnt">0</span> 个。</div>
+    </div>
+    <div class="modal-actions">
+      <button id="btnModalCancel">取消</button>
+      <button class="primary" id="btnModalSave">保存到歌曲库</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ *  SMART MUSIC BOX · 首页选择 + 乐曲模式 + 打击板录音模式
+ *  数据模型：melody = [{ f: 频率Hz, d: 时值ms }, ...]
+ * ============================================================ */
+
+// 16 键按键板（标签 + 频率 Hz）
+const KEYS = [
+  ['C4',262],['D4',294],['E4',330],['F4',349],
+  ['G4',392],['A4',440],['B4',494],['C5',523],
+  ['D5',587],['E5',659],['F5',698],['G5',784],
+  ['A5',880],['B5',988],['C6',1047],['D6',1175]
+];
+
+// 预设乐谱（按分类分组：儿童歌曲 / 流行音乐）
+const SONGS = {
+  '儿童歌曲': {
+    '小星星': [
+      ['C4',400],['C4',400],['G4',400],['G4',400],['A4',400],['A4',400],['G4',800],
+      ['F4',400],['F4',400],['E4',400],['E4',400],['D4',400],['D4',400],['C4',800]
+    ],
+    '茉莉花': [
+      ['E4',500],['E4',250],['G4',250],['A4',250],['C5',250],['C5',250],['A4',250],['G4',500],
+      ['G4',250],['A4',250],['G4',1000],
+      ['E4',500],['E4',250],['G4',250],['A4',250],['C5',250],['A4',250],['G4',500],
+      ['G4',500],['G4',500],['E4',250],['G4',250],['A4',500],['A4',500],['G4',1000],
+      ['E4',500],['D4',250],['E4',250],['G4',500],['E4',250],['D4',250],['C4',1000]
+    ],
+    '生日快乐': [
+      ['G4',300],['G4',200],['A4',500],['G4',500],['C5',500],['B4',900],
+      ['G4',300],['G4',200],['A4',500],['G4',500],['D5',500],['C5',900]
+    ],
+    '两只老虎': [
+      ['C4',400],['D4',400],['E4',400],['C4',400],
+      ['C4',400],['D4',400],['E4',400],['C4',400],
+      ['E4',400],['F4',400],['G4',800],
+      ['E4',400],['F4',400],['G4',800],
+      ['G4',200],['A4',200],['G4',200],['F4',200],['E4',400],['C4',400],
+      ['G4',200],['A4',200],['G4',200],['F4',200],['E4',400],['C4',400],
+      ['C4',400],['G4',400],['C4',800],
+      ['C4',400],['G4',400],['C4',800]
+    ],
+    '欢乐颂': [
+      ['E4',400],['E4',400],['F4',400],['G4',400],['G4',400],['F4',400],['E4',400],['D4',400],
+      ['C4',400],['C4',400],['D4',400],['E4',400],['E4',400],['D4',400],['D4',800],
+      ['E4',400],['E4',400],['F4',400],['G4',400],['G4',400],['F4',400],['E4',400],['D4',400],
+      ['C4',400],['C4',400],['D4',400],['E4',400],['D4',400],['C4',400],['C4',800]
+    ],
+    '铃儿响叮当': [
+      ['E4',300],['E4',300],['E4',600],
+      ['E4',300],['E4',300],['E4',600],
+      ['E4',300],['G4',300],['C4',300],['D4',300],['E4',900],
+      ['F4',300],['F4',300],['F4',300],['F4',300],
+      ['F4',300],['E4',300],['E4',300],['E4',150],['E4',150],
+      ['E4',300],['D4',300],['D4',300],['E4',300],['D4',900],['G4',900]
+    ],
+    '新年好': [
+      ['C4',300],['C4',300],['C4',300],['D4',300],['E4',500],
+      ['E4',300],['D4',300],['E4',300],['F4',300],['G4',500],
+      ['C5',300],['C5',300],['A4',300],['A4',300],['G4',300],['F4',300],['E4',500],
+      ['C4',300],['C4',300],['D4',300],['E4',300],['C4',500]
+    ]
+  },
+  '流行音乐': {
+    '月亮代表我的心': [
+      ['G4',400],['E4',250],['G4',250],['C5',500],['C5',250],['G4',250],
+      ['E4',400],['G4',250],['C5',500],['C5',250],['G4',250],
+      ['A4',400],['A4',250],['C5',250],['C5',500],['A4',250],['G4',250],
+      ['E4',400],['E4',250],['G4',250],['G4',500],['A4',250],['G4',250],
+      ['G4',400],['E4',250],['D4',250],['C4',250],['E4',250],['G4',400],
+      ['A4',400],['C5',250],['G4',700]
+    ],
+    '童话': [
+      ['E4',400],['G4',250],['G4',250],['C5',500],['C5',250],['B4',250],['A4',250],['G4',250],
+      ['A4',400],['A4',250],['C5',250],['C5',500],['D5',250],['B4',250],['A4',250],['G4',250]
+    ],
+    '后来': [
+      ['G4',400],['E4',250],['G4',250],['C5',400],['B4',250],['A4',250],
+      ['G4',250],['A4',250],['G4',250],['E4',400],['D4',250],['E4',250],['C4',600]
+    ],
+    '隐形的翅膀': [
+      ['E4',400],['E4',250],['G4',250],['C5',400],['B4',250],['A4',250],
+      ['G4',400],['A4',250],['B4',250],['C5',400],['D5',250],['C5',250],['B4',250],['A4',250]
+    ],
+    '稻香': [
+      ['G4',250],['G4',250],['G4',250],['E4',250],['G4',250],['A4',250],['G4',500],
+      ['G4',250],['G4',250],['G4',250],['E4',250],['G4',250],['A4',250],['G4',500]
+    ]
+  }
+};
+
+const NOTE_F = {
+  'C4':262,'D4':294,'E4':330,'F4':349,'G4':392,'A4':440,'B4':494,
+  'C5':523,'D5':587,'E5':659,'F5':698,'G5':784,'A5':880,'B5':988,'C6':1047,'D6':1175
+};
+
+// 各曲目曲调（调式），未列出时默认 C 大调
+const SONG_KEY = {
+  '小星星':'C大调', '茉莉花':'C大调', '生日快乐':'C大调', '两只老虎':'C大调',
+  '欢乐颂':'C大调', '铃儿响叮当':'C大调', '新年好':'C大调',
+  '月亮代表我的心':'C大调', '童话':'C大调', '后来':'C大调', '隐形的翅膀':'C大调', '稻香':'C大调'
+};
+
+let melody = [];
+
+// 本地预览固定增益（音量控制已移除，开发板按固件默认满幅发声）
+const PREVIEW_AMP = 0.12;
+let boardVer = '';
+
+// ---------- 录音状态 ----------
+let recording = false;
+let recorded = [];          // [{ f, label, d }]
+let lastTap = 0;            // 上一次按下的时间戳（ms）
+const REC_MIN = 120;        // 单音最小时长
+const REC_MAX = 2000;       // 单音最大时长
+
+// ---------- 曲谱：简谱映射（1=C，数字加点表示高八度） ----------
+const JIANPU = {
+  'C4':['1',0],'D4':['2',0],'E4':['3',0],'F4':['4',0],'G4':['5',0],'A4':['6',0],'B4':['7',0],
+  'C5':['1',1],'D5':['2',1],'E5':['3',1],'F5':['4',1],'G5':['5',1],'A5':['6',1],'B5':['7',1],
+  'C6':['1',2],'D6':['2',2]
+};
+const FREQ_NAME = {};
+for(const n in NOTE_F) FREQ_NAME[NOTE_F[n]] = n;
+
+// 把一个音符渲染成简谱单元
+function scoreUnit(nt){
+  const nm = FREQ_NAME[nt.f] || '';
+  const jp = JIANPU[nm] || ['0',0];          // 休止或未知音记 0
+  const sp = document.createElement('span');
+  sp.className = 'sn' + (jp[1] === 1 ? ' hi' : jp[1] === 2 ? ' hi2' : '');
+  if(nt.d < 400) sp.classList.add('u1');      // 半拍：数字下加横线
+  sp.title = nm ? `${nm} · ${nt.f}Hz · ${nt.d}ms` : `休止 · ${nt.d}ms`;
+  const dot = document.createElement('i'); dot.className = 'dot';
+  dot.textContent = jp[1] === 2 ? '••' : '•';
+  const num = document.createElement('b'); num.textContent = jp[0];
+  const dash = document.createElement('i'); dash.className = 'dash';
+  dash.textContent = nt.d >= 800 ? '—' : '';
+  sp.appendChild(dot); sp.appendChild(num); sp.appendChild(dash);
+  return sp;
+}
+function renderScoreInto(el, notes, titleEl, titleText){
+  if(!el) return;
+  el.innerHTML = '';
+  if(!notes || notes.length === 0){
+    const e = document.createElement('span');
+    e.className = 'score-empty';
+    e.textContent = '还没有内容';
+    el.appendChild(e);
+  }else{
+    notes.forEach(nt => el.appendChild(scoreUnit(nt)));
+  }
+  if(titleEl) titleEl.textContent = titleText || '未载入';
+}
+// 播放页曲谱（跟随当前乐曲）
+function renderScore(){
+  const total = melody.reduce((s,x)=>s+x.d,0);
+  renderScoreInto(
+    document.getElementById('scoreBox'), melody,
+    document.getElementById('scoreTitle'),
+    melody.length ? `${currentSong || '录音'} · ${melody.length} 音 · ${(total/1000).toFixed(1)}s` : '未载入'
+  );
+}
+// 打击板页曲谱（跟随当前录音）
+function renderRecScore(){
+  const total = recorded.reduce((s,x)=>s+x.d,0);
+  renderScoreInto(
+    document.getElementById('recScore'),
+    recorded.map(x=>({ f: (NOTE_F[x.label] ?? x.f), d: x.d })),
+    null, null
+  );
+  const el = document.getElementById('recScore');
+  if(el && recorded.length){
+    const tip = document.createElement('div');
+    tip.className = 'score-legend';
+    tip.style.width = '100%';
+    tip.textContent = `共 ${recorded.length} 音 · ${(total/1000).toFixed(1)}s`;
+    el.appendChild(tip);
+  }
+}
+
+// ---------- 我的歌曲（本地保存，含打击板录音与手输音名） ----------
+const LIB_KEY = 'musicbox_user_songs_v1';
+let USER_SONGS = {};
+try{ USER_SONGS = JSON.parse(localStorage.getItem(LIB_KEY) || '{}') || {}; }catch(e){ USER_SONGS = {}; }
+let currentSong = '';
+
+function saveLib(){
+  try{ localStorage.setItem(LIB_KEY, JSON.stringify(USER_SONGS)); }
+  catch(e){ log('本机存储写入失败：'+e.message, 'err'); }
+}
+function isUserSong(name){ return !!USER_SONGS[name]; }
+
+// ---------- 下拉分类构建 ----------
+function findSong(name){
+  if(USER_SONGS[name]) return USER_SONGS[name];
+  for(const cat in SONGS){
+    if(SONGS[cat][name]) return SONGS[cat][name];
+  }
+  return null;
+}
+function buildSel(keep){
+  const sel = document.getElementById('presetSel');
+  const want = keep || sel.value;
+  sel.innerHTML = '';
+  const names = Object.keys(USER_SONGS);
+  if(names.length){
+    const og = document.createElement('optgroup');
+    og.label = '我的歌曲';
+    names.forEach(n=>{
+      const o = document.createElement('option');
+      o.value = n; o.textContent = n + '（自定义）';
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  }
+  for(const cat in SONGS){
+    const og = document.createElement('optgroup');
+    og.label = cat;
+    Object.keys(SONGS[cat]).forEach(n=>{
+      const o = document.createElement('option');
+      o.value = n; o.textContent = n;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  }
+  if(want) sel.value = want;
+}
+
+// ---------- 视图切换 ----------
+const landing = document.getElementById('landing');
+const app = document.getElementById('app');
+const btnHome = document.getElementById('btnHome');
+function showView(name){
+  landing.classList.add('hidden');
+  app.classList.remove('hidden');
+  btnHome.classList.remove('hidden');
+  ['song','pad','settings'].forEach(v=>{
+    document.getElementById('view-' + v).classList.toggle('active', v === name);
+  });
+}
+function showLanding(){
+  app.classList.add('hidden');
+  btnHome.classList.add('hidden');
+  landing.classList.remove('hidden');
+}
+document.querySelectorAll('.landing-cards .lc[data-view]').forEach(c=>{
+  c.addEventListener('click', ()=> showView(c.dataset.view));
+});
+btnHome.addEventListener('click', showLanding);
+
+// ---------- OLED 右半屏显示内容（跳舞小人 / 音符跳动） ----------
+let oledFig = 0;
+try{ oledFig = (+localStorage.getItem('musicbox_oled_fig') === 1) ? 1 : 0; }catch(e){}
+// 设置页的状态行：告诉用户"现在是什么状态"以及"有没有真的下发到板子"
+let connected = false;              // 串口是否已连（独立变量，避免引用顺序问题）
+let figAck = null, lampAck = null;  // null=待确认 true=板子已回执 false=没回执
+const ackTimer = {};
+
+// 发出去后开一个 800ms 的确认窗口，没等到回执就判红
+function watchAck(kind){
+  clearTimeout(ackTimer[kind]);
+  if(kind === 'fig') figAck = null; else lampAck = null;
+  paintCfg();
+  ackTimer[kind] = setTimeout(()=>{
+    if(kind === 'fig') figAck = false; else lampAck = false;
+    paintCfg();
+  }, 800);
+}
+function ackText(a){
+  if(a === true)  return '板子已确认';
+  if(a === false) return '板子没回执';
+  return '已发送，等板子回执…';
+}
+function paintCfg(){
+  const v = document.getElementById('verState');
+  if(v){
+    v.className = connected ? (boardVer ? 'cfg-state ok' : 'cfg-state warn') : 'cfg-state warn';
+    v.textContent = boardVer
+      ? `板子固件 ${boardVer}（支持 FIG / LED / 中断续播）`
+      : (connected ? '板子没回 VER：多半是固件版本旧，请重烧 MusicBox.ino（4.3）' : '尚未握手，连上串口后自动读取');
+  }
+}
+
+function paintFig(){
+  document.querySelectorAll('.fig-chip[data-fig]').forEach(b=>{
+    b.classList.toggle('on', (+b.dataset.fig) === oledFig);
+  });
+  paintCfg();
+}
+function setFig(n){
+  oledFig = n ? 1 : 0;
+  try{ localStorage.setItem('musicbox_oled_fig', oledFig); }catch(e){}
+  paintFig();
+  if(writer){ send(`FIG,${oledFig}`); watchAck('fig'); }
+  else log('未连接串口，先在右上角点「连接串口」才会改变屏幕','err');
+  log(`OLED 右半屏：${oledFig ? '音符跳动' : '跳舞小人'}${writer ? '（已下发开发板）' : '（仅记录选择）'}`,'ok');
+}
+document.querySelectorAll('.fig-chip[data-fig]').forEach(b=>{
+  b.addEventListener('click', e=>{ e.stopPropagation(); setFig(+b.dataset.fig); });
+});
+
+// 氛围灯开关（LED,1/0）
+let lampOn = true;
+try{ lampOn = localStorage.getItem('musicbox_lamp') !== '0'; }catch(e){}
+function paintLamp(){
+  document.querySelectorAll('.fig-chip[data-lamp]').forEach(b=>{
+    b.classList.toggle('on', (b.dataset.lamp === '1') === lampOn);
+  });
+  paintCfg();
+}
+function setLamp(on){
+  lampOn = !!on;
+  try{ localStorage.setItem('musicbox_lamp', lampOn ? '1' : '0'); }catch(e){}
+  paintLamp();
+  if(writer){ send(`LED,${lampOn ? 1 : 0}`); watchAck('lamp'); }
+  else log('未连接串口，先在右上角点「连接串口」才能控制灯','err');
+  log(`氛围灯：${lampOn ? '开' : '关'}${writer ? '（已下发开发板）' : '（仅记录选择）'}`,'ok');
+}
+document.querySelectorAll('.fig-chip[data-lamp]').forEach(b=>{
+  b.addEventListener('click', e=>{ e.stopPropagation(); setLamp(b.dataset.lamp === '1'); });
+});
+paintFig();      // 两个变量都初始化完了再统一刷一遍选中态与状态行
+paintLamp();
+
+// ---------- 串口 ----------
+let port = null, writer = null, serialBuf = '';
+const logEl = document.getElementById('log');
+function log(msg, cls){
+  const t = new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  const line = document.createElement('div');
+  line.className = cls||''; line.textContent = `[${t}] ${msg}`;
+  logEl.prepend(line);
+  while(logEl.children.length>30) logEl.lastChild.remove();
+}
+function enc(s){ return new TextEncoder().encode(s+'\n'); }
+async function send(line){
+  if(!writer){ log(`(未连接) ${line}`,'err'); return; }
+  await writer.write(enc(line));
+  log(`TX ${line}`,'tx');
+}
+// 只写不打印，用于批量灌音符
+async function sendQuiet(line){
+  if(!writer) return;
+  await writer.write(enc(line));
+}
+
+// 串口写锁：灌乐谱与下发播放不能交错，否则板子缓冲区会串音
+let boardBusy = false;
+async function withBoard(fn){
+  while(boardBusy) await new Promise(r=>setTimeout(r,15));
+  boardBusy = true;
+  try{ await fn(); } finally{ boardBusy = false; }
+}
+
+// 把当前乐曲灌进板子缓冲区（不发 PLAY），让遥控 OK / 板子播放都是这一首
+let syncSeq = 0;
+async function syncToBoard(){
+  if(!writer || melody.length === 0) return;
+  const seq = ++syncSeq;
+  boardPlaying = false; paused = false;
+  await withBoard(async ()=>{
+    await sendQuiet('CLEAR');
+    for(const nt of melody){
+      if(seq !== syncSeq) return;               // 期间又载入了别的曲子，放弃这次
+      await sendQuiet(`NOTE,${nt.f},${nt.d}`);
+      await new Promise(r=>setTimeout(r,4));
+    }
+    if(seq !== syncSeq) return;
+    await sendQuiet('END');
+    log(`已把「${currentSong || '录音'}」同步到开发板，遥控 OK 即播这首`,'ok');
+  });
+}
+async function connectSerial(){
+  if(!navigator.serial){ log('当前浏览器不支持 Web Serial，请用 Chrome / Edge','err'); return; }
+  try{
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate:115200 });
+    writer = port.writable.getWriter();
+    setConn(true); log('串口已打开 115200','ok');
+    sendQuiet(`FIG,${oledFig}`);        // 把首页选的屏幕内容同步给板子
+    sendQuiet(`LED,${lampOn ? 1 : 0}`); // 氛围灯开关也同步
+    sendQuiet('VER');                   // 顺便问一下固件版本，判断是否支持音量
+    setTimeout(()=>{
+      if(!boardVer) log('⚠ 板子没回版本号 VER：固件很可能是旧版，屏幕动画（FIG）切换不会生效，请重烧 MusicBox.ino v3.8','err');
+    }, 1200);
+    if(melody.length) syncToBoard();    // 再把当前乐曲灌进板子缓冲
+    readLoop();
+  }catch(e){ log('连接取消或失败：'+e.message,'err'); setConn(false); }
+}
+async function readLoop(){
+  const decoder = new TextDecoder();
+  while(port && port.readable){
+    const { value, done } = await port.readable.read();
+    if(done) break;
+    serialBuf += decoder.decode(value);
+    let idx;
+    while((idx = serialBuf.indexOf('\n')) >= 0){
+      const line = serialBuf.slice(0, idx).trim();
+      serialBuf = serialBuf.slice(idx+1);
+      if(line) handleSerial(line);
+    }
+  }
+}
+function handleSerial(line){
+  if(line.startsWith('FIG,')){
+    const m = +line.split(',')[1];
+    clearTimeout(ackTimer.fig); figAck = true;
+    if(m === 0 || m === 1){ oledFig = m; try{ localStorage.setItem('musicbox_oled_fig', m); }catch(e){} paintFig(); }
+    paintCfg();
+    log(`RX ${line}（板子当前显示：${m ? '音符跳动' : '跳舞小人'}）`,'rx');
+    return;
+  }
+  if(line.startsWith('LED,')){
+    const v = +line.split(',')[1];
+    if(line.indexOf(',T') > 0) { paintCfg(); log('RX LED,T（自检已执行）','rx'); return; }
+    clearTimeout(ackTimer.lamp); lampAck = true;
+    if(v === 0 || v === 1){ lampOn = v === 1; try{ localStorage.setItem('musicbox_lamp', v ? '1' : '0'); }catch(e){} paintLamp(); }
+    paintCfg();
+    log(`RX ${line}（氛围灯 ${v ? '开' : '关'}）`,'rx');
+    return;
+  }
+  if(line.startsWith('VER,')){
+    boardVer = line.slice(4).trim();
+    paintCfg();
+    log(`RX ${line}（板子固件 ${boardVer}）`,'rx');
+    return;
+  }
+  if(line.startsWith('VOL,')){
+    log(`RX ${line}`,'rx');
+    return;
+  }
+  if(line.startsWith('NOTE,')){
+    log(`RX ${line}`,'rx');
+    return;
+  }
+  if(line.startsWith('STATE,PLAY')){
+    boardPlaying = true; paused = false;
+    updatePauseBtn();
+    const from = +line.split(',')[2];
+    log(from > 0 ? `RX ${line}（从第 ${from + 1} 音接着放）` : `RX ${line}`,'rx');
+    return;
+  }
+  if(line.startsWith('STATE,STOP')){
+    boardPlaying = false;
+    if(Date.now() - pauseTs > 1500) paused = false;               // 自然播完，暂停状态作废
+    updatePauseBtn();
+    log(`RX ${line}`,'rx');
+    return;
+  }
+  if(line.startsWith('KEY,')){
+    const f = +line.split(',')[1];
+    if(f) onBoardKey(f);
+    log(`RX ${line}`,'rx');
+    return;
+  }
+  log(`RX ${line}`,'rx');
+}
+function setConn(on){
+  connected = on;
+  document.getElementById('connText').textContent = on?'已连接':'未连接';
+  document.getElementById('connBadge').classList.toggle('on', on);
+  paintCfg();                       // 设置页的状态行跟着连接状态走
+}
+
+// ---------- 音频引擎（固定方波，匹配开发板蜂鸣器） ----------
+let actx = null, previewNodes = [];
+function ensureCtx(){
+  actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+  if(actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function playTone(freq, dur){
+  const ctx = ensureCtx();
+  const t = ctx.currentTime;
+  const g = ctx.createGain();
+  g.connect(ctx.destination);
+  const o = ctx.createOscillator();
+  o.type = 'square';
+  o.frequency.value = freq;
+  const amp = PREVIEW_AMP;
+  g.gain.setValueAtTime(amp, t);
+  g.gain.exponentialRampToValueAtTime(0.0002, t + dur/1000);
+  o.connect(g);
+  o.start(t); o.stop(t + dur/1000);
+  previewNodes.push(o);
+}
+function stopPreview(){
+  previewNodes.forEach(n=>{ try{n.stop();}catch(e){} });
+  previewNodes = [];
+}
+
+// ---------- 乐曲载入与概览 ----------
+function loadPreset(name){
+  const list = findSong(name);
+  if(!list) return;
+  melody = list.map(([n,d])=>({ f: NOTE_F[n] || 0, d }));
+  currentSong = name;
+  renderSummary(name);
+  document.getElementById('songKey').textContent = '当前曲调：' + (SONG_KEY[name] || '自定义');
+  document.getElementById('btnDelSong').classList.toggle('hidden', !isUserSong(name));
+  renderScore();
+  log(`载入乐曲：${name}（${melody.length} 音）`,'ok');
+  boardPlaying = false; paused = false; updatePauseBtn();
+  if(writer) syncToBoard();      // 关键：让板子缓冲区换成这首，遥控 OK 才不会播上一首
+}
+function renderSummary(name){
+  document.getElementById('sumName').textContent = name || '—';
+  document.getElementById('sumNotes').textContent = melody.length;
+  const total = melody.reduce((s,x)=>s+x.d,0);
+  document.getElementById('sumTime').textContent = (total/1000).toFixed(1)+'s';
+}
+
+// ---------- 16 键打击板 ----------
+function renderKeypad(){
+  const box = document.getElementById('keypad');
+  box.innerHTML = '';
+  KEYS.forEach(([label, freq])=>{
+    const b = document.createElement('button');
+    b.className = 'kbtn';
+    b.innerHTML = `<span>${label}</span><small>${freq}Hz</small>`;
+    b.addEventListener('click', ()=>{
+      playTone(freq, 180);
+      if(writer) send(`BEEP,${freq},180`);
+      recordNote(freq, label);
+    });
+    box.appendChild(b);
+  });
+}
+renderKeypad();
+
+// ---------- 录音：网页按键与开发板物理按键共用 ----------
+function recordNote(freq, label){
+  if(!recording) return;
+  const now = performance.now();
+  if(recorded.length > 0){
+    recorded[recorded.length-1].d = Math.max(REC_MIN, Math.min(REC_MAX, Math.round(now - lastTap)));
+  }
+  recorded.push({ f: freq, label, d: 300 });
+  lastTap = now;
+  renderRec();
+}
+// 开发板物理按键回传：仅录入，不再本地重复发声（开发板已鸣响）
+function onBoardKey(freq){
+  const hit = KEYS.find(k=>k[1] === freq);
+  const label = hit ? hit[0] : '?';
+  if(recording){ recordNote(freq, label); }
+}
+
+// ---------- 录音控制 ----------
+function updateRecUI(){
+  document.getElementById('btnRecStart').disabled = recording;
+  document.getElementById('btnRecStop').disabled  = !recording;
+  const info = document.getElementById('recInfo');
+  info.classList.toggle('rec-on', recording);
+}
+function renderRec(){
+  const info = document.getElementById('recInfo');
+  const list = document.getElementById('recList');
+  if(recorded.length === 0){
+    info.textContent = recording ? '记录中…' : '未开始记录';
+    list.innerHTML = '';
+    renderRecScore();
+    return;
+  }
+  const total = recorded.reduce((s,x)=>s+x.d,0);
+  info.textContent = recording
+    ? `记录中 · ${recorded.length} 音 · ${(total/1000).toFixed(1)}s`
+    : `已停止 · ${recorded.length} 音 · ${(total/1000).toFixed(1)}s`;
+  list.innerHTML = '';
+  renderRecScore();
+  recorded.forEach((nt, i)=>{
+    const c = document.createElement('span');
+    c.className = 'chip';
+    const del = document.createElement('button');
+    del.className = 'chip-del';
+    del.textContent = '×';
+    del.title = '删除该音符';
+    del.addEventListener('click', ()=> deleteRec(i));
+    c.appendChild(document.createTextNode(nt.label));
+    const s = document.createElement('small');
+    s.textContent = `${nt.d}ms`;
+    c.appendChild(s);
+    c.appendChild(del);
+    list.appendChild(c);
+  });
+}
+function startRec(){
+  recorded = [];
+  lastTap = 0;
+  recording = true;
+  renderRec(); updateRecUI();
+  log('开始记录：网页按键或开发板物理按键均可录入','ok');
+}
+function stopRec(){
+  if(!recording) return;
+  recording = false;
+  if(recorded.length > 0) recorded[recorded.length-1].d = 300;
+  renderRec(); updateRecUI();
+  log(`停止记录，共 ${recorded.length} 个音符`,'ok');
+}
+function deleteRec(i){
+  if(i < 0 || i >= recorded.length) return;
+  const removed = recorded[i];
+  recorded.splice(i, 1);
+  renderRec(); updateRecUI();
+  log(`删除音符 ${removed.label}（剩 ${recorded.length} 个）`,'ok');
+}
+function clearRec(){
+  if(recorded.length === 0){ log('录音已经为空','err'); return; }
+  recorded = [];
+  recording = false;
+  renderRec(); updateRecUI();
+  log('录音已清空','ok');
+}
+function saveRec(){
+  if(recorded.length === 0){ log('录音为空，无法保存','err'); return; }
+  melody = recorded.map(x=>({ f:x.f, d:x.d }));
+  currentSong = '';
+  renderSummary('录音');
+  renderScore();
+  document.getElementById('songKey').textContent = '当前曲调：自定义';
+  document.getElementById('btnDelSong').classList.add('hidden');
+  log(`录音已保存为当前乐曲（${melody.length} 音）`,'ok');
+}
+async function playRecBoard(){
+  if(!writer){ log('请先连接串口','err'); return; }
+  if(recorded.length === 0){ log('录音为空，无法播放','err'); return; }
+  saveRec();
+  await sendToBoard();
+}
+
+// ---------- 暂停 / 继续播放 ----------
+// 中断点由开发板自己记（STOP 只停不清），网页只发 STOP / PLAY，
+// 所以网页点“继续”和直接按遥控 OK 是同一条路，都是从断掉那个音接着放。
+let boardPlaying = false;
+let paused = false;
+let pauseTs = 0;
+
+function updatePauseBtn(){
+  const b = document.getElementById('btnRecPause');
+  if(!b) return;
+  b.textContent = paused ? '▶ 继续播放' : '⏸ 暂停播放';
+  b.classList.toggle('primary', paused);
+  b.disabled = !(boardPlaying || paused);
+}
+
+async function togglePause(){
+  if(paused){                                    // ---- 继续 ----
+    await send('PLAY');
+    paused = false; boardPlaying = true;
+    log('继续播放：板子从刚才停下的那个音接着放','ok');
+  }else if(boardPlaying){
+    if(!writer){ log('请先连接串口','err'); return; }
+    paused = true; pauseTs = Date.now();
+    await send('STOP');                          // 只中断，缓冲区不动，断点留在板子里
+    boardPlaying = false;
+    log('已暂停：乐谱还在板子里，再按「继续播放」或遥控 OK 都从这一音接着放','ok');
+  }else{
+    log('板子当前没有在播放','err'); return;
+  }
+  updatePauseBtn();
+}
+
+// ---------- 预览 / 下发 ----------// ---------- 预览 / 下发 ----------
+function preview(){
+  stopPreview();
+  if(melody.length===0){ log('乐曲为空，无法预览','err'); return; }
+  const ctx = ensureCtx();
+  const amp = PREVIEW_AMP;
+  let t = ctx.currentTime + 0.05;
+  melody.forEach(nt=>{
+    if(nt.f>0){
+      const g = ctx.createGain(); g.connect(ctx.destination);
+      const o = ctx.createOscillator();
+      o.type = 'square'; o.frequency.value = nt.f;
+      g.gain.setValueAtTime(amp, t);
+      g.gain.exponentialRampToValueAtTime(0.0002, t+nt.d/1000);
+      o.connect(g);
+      o.start(t); o.stop(t+nt.d/1000);
+      previewNodes.push(o);
+    }
+    t += nt.d/1000;
+  });
+  log(`本地预览 ${melody.length} 个音符`,'ok');
+}
+async function sendToBoard(){
+  if(!writer){ log('请先连接串口','err'); return; }
+  if(melody.length===0){ log('乐曲为空，无法下发','err'); return; }
+  if(melody.length>34){ log(`注意：乐谱 ${melody.length} 音，超出板子 34 音上限，超出部分不播放`,'err'); }
+  syncSeq++;                            // 作废还在跑的自动同步
+  await withBoard(async ()=>{
+    await send('CLEAR');
+    for(const nt of melody){
+      await send(`NOTE,${nt.f},${nt.d}`);
+      await new Promise(r=>setTimeout(r,5));
+    }
+    await send('END');
+    await send('PLAY');
+  });
+  boardPlaying = true; paused = false;
+  updatePauseBtn();
+  log(`已下发 ${melody.length} 个音符并开始播放`,'ok');
+}
+
+// ---------- 添加歌曲弹窗：录音入库 / 手动输入音名 ----------
+const modal = document.getElementById('songModal');
+const songNameEl = document.getElementById('songName');
+const songTextEl = document.getElementById('songText');
+const textCntEl  = document.getElementById('textCnt');
+const recHintEl  = document.getElementById('recHint');
+let modalSrc = 'rec';
+
+// 解析 "C4 400, D4:400 G4 800"，只认 C4~D6，最多 34 音
+function parseNoteText(txt){
+  const out = [];
+  const re = /([A-G][#b]?\d)\s*[:,]?\s*(\d{2,5})/g;
+  let m;
+  while((m = re.exec(txt))){
+    const n = m[1].toUpperCase();
+    const d = Math.max(60, Math.min(2000, +m[2]));
+    if(NOTE_F[n] != null) out.push([n, d]);
+    if(out.length >= 34) break;
+  }
+  return out;
+}
+function notesFromRecording(){
+  return recorded.slice(0, 34).map(x=>[x.label, Math.max(60, Math.min(2000, x.d))]);
+}
+function setModalSrc(src){
+  modalSrc = src;
+  document.querySelectorAll('.seg-btn').forEach(b=> b.classList.toggle('active', b.dataset.src === src));
+  document.getElementById('srcRec').classList.toggle('hidden', src !== 'rec');
+  document.getElementById('srcText').classList.toggle('hidden', src !== 'text');
+}
+function openSongModal(src, preName){
+  setModalSrc(src || 'rec');
+  songNameEl.value = preName || '';
+  const n = recorded.length;
+  recHintEl.innerHTML = n
+    ? `当前录音共 <span class="cnt">${n}</span> 个音${n > 34 ? '（超出板子 34 音上限，只取前 34 个）' : ''}。`
+    : '当前没有录音，请先到「开发板打击」页录一段，或改用「手动输入音名」。';
+  textCntEl.textContent = parseNoteText(songTextEl.value).length;
+  modal.classList.remove('hidden');
+  setTimeout(()=> songNameEl.focus(), 30);
+}
+function closeSongModal(){ modal.classList.add('hidden'); }
+
+function saveSongToLib(){
+  const name = songNameEl.value.trim();
+  if(!name){ log('请先填歌曲名','err'); songNameEl.focus(); return; }
+  if(name.length > 16){ log('歌曲名最多 16 个字','err'); return; }
+  const notes = modalSrc === 'rec' ? notesFromRecording() : parseNoteText(songTextEl.value);
+  if(notes.length === 0){ log('没有可保存的音符','err'); return; }
+  const existed = isUserSong(name);
+  USER_SONGS[name] = notes;               // 同名直接覆盖
+  saveLib();
+  buildSel(name);
+  closeSongModal();
+  loadPreset(name);
+  log(`${existed ? '已覆盖' : '已新增'}歌曲「${name}」，共 ${notes.length} 音`, 'ok');
+}
+function deleteCurSong(){
+  if(!isUserSong(currentSong)){ log('当前不是自定义歌曲，无法删除','err'); return; }
+  const nm = currentSong;
+  delete USER_SONGS[nm];
+  saveLib();
+  buildSel('小星星');
+  loadPreset('小星星');
+  log(`已删除歌曲「${nm}」`,'ok');
+}
+
+document.getElementById('btnAddSong').addEventListener('click', ()=> openSongModal('rec', ''));
+document.getElementById('btnRecLib').addEventListener('click', ()=> openSongModal('rec', '我的节奏'));
+document.getElementById('btnDelSong').addEventListener('click', deleteCurSong);
+document.getElementById('btnModalCancel').addEventListener('click', closeSongModal);
+document.getElementById('btnModalSave').addEventListener('click', saveSongToLib);
+songTextEl.addEventListener('input', ()=>{ textCntEl.textContent = parseNoteText(songTextEl.value).length; });
+document.querySelectorAll('.seg-btn').forEach(b=>{
+  b.addEventListener('click', ()=> setModalSrc(b.dataset.src));
+});
+modal.addEventListener('click', e=>{ if(e.target === modal) closeSongModal(); });
+document.addEventListener('keydown', e=>{
+  if(e.key === 'Escape' && !modal.classList.contains('hidden')) closeSongModal();
+});
+
+document.getElementById('btnReload').addEventListener('click', ()=>{
+  loadPreset(document.getElementById('presetSel').value);
+});
+document.getElementById('btnPreview').addEventListener('click', preview);
+document.getElementById('btnStopPreview').addEventListener('click', stopPreview);
+document.getElementById('btnSend').addEventListener('click', sendToBoard);
+document.getElementById('btnStopBoard').addEventListener('click', async ()=>{
+  boardPlaying = false; paused = false; updatePauseBtn();
+  await send('STOP');
+});
+document.getElementById('btnConnect').addEventListener('click', connectSerial);
+document.getElementById('btnRecStart').addEventListener('click', startRec);
+document.getElementById('btnRecStop').addEventListener('click', stopRec);
+document.getElementById('btnRecSave').addEventListener('click', saveRec);
+document.getElementById('btnRecPlay').addEventListener('click', playRecBoard);
+document.getElementById('btnRecClear').addEventListener('click', clearRec);
+document.getElementById('btnLampTest').addEventListener('click', ()=>{
+  if(!writer){ log('未连接串口，先点右上角「连接串口」','err'); return; }
+  send('LED,T');
+  log('已发送灯珠自检：正常应看到 红→绿→蓝→白→灭，约 1 秒','ok');
+});
+document.getElementById('btnRecPause').addEventListener('click', togglePause);
+
+// 初始化下拉并默认载入小星星
+buildSel();
+loadPreset('小星星');
+</script>
+</body>
+</html>
